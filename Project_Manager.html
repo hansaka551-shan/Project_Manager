@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Responsive Project Tracker Dashboard</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for better visual appeal and demonstrating positioning/layout concepts */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb; /* Light background for the whole page */
+        }
+
+        .card {
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+
+        /* Responsive CSS Grid Layout for the Project Cards within Groups (Requirement 1: CSS Grid) */
+        /* Note: This grid is applied to the individual priority sections, not the main container */
+        .project-group-grid {
+            /* Desktop/Large screens: 3 columns */
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        @media (max-width: 1024px) {
+            /* Tablet/Medium screens: 2 columns */
+            .project-group-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 640px) {
+            /* Mobile/Small screens: 1 column */
+            .project-group-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        /* Utility for Flexbox use in the project cards (Requirement 1: CSS Flexbox) */
+        .project-card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        /* Styles for the Edit Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+        }
+        
+        /* Custom active state for filter buttons */
+        .filter-btn.active {
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.5);
+        }
+
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- Header -->
+    <header class="bg-white shadow-md sticky top-0 z-10">
+        <div class="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+            <h1 class="text-2xl font-bold text-indigo-700">Project Manager</h1>
+            <div id="status-summary" class="flex space-x-4 text-sm font-medium">
+                <span id="total-count" class="text-gray-600">Total: 0</span>
+                <span id="pending-count" class="text-yellow-600">Pending: 0</span>
+                <span id="completed-count" class="text-green-600">Completed: 0</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        
+        <!-- Main Layout: Sidebar (Form) and Dashboard (Projects) -->
+        <div class="lg:flex lg:space-x-8">
+
+            <!-- Sidebar/Form & Filter Buttons -->
+            <div class="lg:w-1/3 mb-8 lg:mb-0">
+                <div class="p-6 bg-white rounded-xl card mb-8">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">Add New Project</h2>
+                    
+                    <form id="project-form" class="space-y-4">
+                        <div>
+                            <label for="project-name" class="block text-sm font-medium text-gray-700 mb-1">Project Name</label>
+                            <input type="text" id="project-name" name="project-name" required 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                placeholder="e.g., Redesign homepage">
+                            <p id="name-error" class="text-red-500 text-xs mt-1 hidden">Project name cannot be empty.</p>
+                        </div>
+                        
+                        <div>
+                            <label for="due-date" class="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
+                            <input type="date" id="due-date" name="due-date" required
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <p id="date-error" class="text-red-500 text-xs mt-1 hidden">Due date must be in the future.</p>
+                        </div>
+                        
+                        <div>
+                            <label for="priority" class="block text-sm font-medium text-gray-700 mb-1">Priority</label>
+                            <select id="priority" name="priority"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="High" class="text-red-600">High</option>
+                                <option value="Medium" selected class="text-yellow-600">Medium</option>
+                                <option value="Low" class="text-green-600">Low</option>
+                            </select>
+                        </div>
+
+                        <button type="submit" 
+                            class="w-full bg-indigo-600 text-white py-2 rounded-lg font-semibold hover:bg-indigo-700 transition duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+                            Add Project
+                        </button>
+                    </form>
+                    <p id="form-message" class="mt-4 text-center hidden"></p>
+                </div>
+                
+                <!-- NEW: Priority Filter Buttons -->
+                <div class="p-6 bg-white rounded-xl card">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3 border-b pb-2">Filter By Priority</h3>
+                    <div class="flex flex-col space-y-3">
+                        <button id="filter-all" onclick="setFilter('All')" 
+                            class="filter-btn active w-full py-2 rounded-lg font-semibold bg-indigo-500 text-white hover:bg-indigo-600 transition duration-150">
+                            Show All Projects
+                        </button>
+                        <button id="filter-high" onclick="setFilter('High')" 
+                            class="filter-btn w-full py-2 rounded-lg font-semibold bg-red-500 text-white hover:bg-red-600 transition duration-150">
+                            High Priority
+                        </button>
+                        <button id="filter-medium" onclick="setFilter('Medium')" 
+                            class="filter-btn w-full py-2 rounded-lg font-semibold bg-yellow-500 text-gray-800 hover:bg-yellow-600 transition duration-150">
+                            Medium Priority
+                        </button>
+                        <button id="filter-low" onclick="setFilter('Low')" 
+                            class="filter-btn w-full py-2 rounded-lg font-semibold bg-green-500 text-white hover:bg-green-600 transition duration-150">
+                            Low Priority
+                        </button>
+                    </div>
+                </div>
+                
+            </div>
+            
+            <!-- Dashboard Content: Now contains grouped projects -->
+            <div class="lg:w-2/3">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4">Project Dashboard</h2>
+                
+                <!-- Search Bar -->
+                <div class="mb-6">
+                    <div class="relative">
+                        <input type="text" id="search-input" placeholder="Search projects by name..."
+                            class="w-full py-2 pl-10 pr-4 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <!-- Search Icon (using SVG for easy styling) -->
+                        <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Main container for grouped projects -->
+                <div id="projects-container">
+                    <!-- Dynamic project groups (High, Medium, Low) will be inserted here by JS -->
+                </div>
+                
+                <p id="no-projects-message" class="text-gray-500 text-center mt-12 hidden">
+                    You have no projects yet. Add one to get started!
+                </p>
+                <p id="no-filtered-projects-message" class="text-gray-500 text-center mt-12 hidden">
+                    No projects match your current filter or search query.
+                </p>
+            </div>
+        </div>
+    </main>
+    
+    <!-- Edit Project Modal (Hidden by Default) -->
+    <div id="edit-modal" class="modal-overlay hidden">
+        <div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-lg mx-4">
+            <div class="flex justify-between items-center mb-4 border-b pb-2">
+                <h3 class="text-xl font-semibold text-gray-800">Edit Project</h3>
+                <button onclick="closeEditModal()" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+            </div>
+            
+            <form id="edit-form" class="space-y-4">
+                <input type="hidden" id="edit-project-id">
+
+                <div>
+                    <label for="edit-project-name" class="block text-sm font-medium text-gray-700 mb-1">Project Name</label>
+                    <input type="text" id="edit-project-name" required
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <p id="edit-name-error" class="text-red-500 text-xs mt-1 hidden">Project name cannot be empty.</p>
+                </div>
+                
+                <div>
+                    <label for="edit-due-date" class="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
+                    <input type="date" id="edit-due-date" required
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <p id="edit-date-error" class="text-red-500 text-xs mt-1 hidden">Due date must be in the future.</p>
+                </div>
+                
+                <div>
+                    <label for="edit-priority" class="block text-sm font-medium text-gray-700 mb-1">Priority</label>
+                    <select id="edit-priority"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="High" class="text-red-600">High</option>
+                        <option value="Medium" class="text-yellow-600">Medium</option>
+                        <option value="Low" class="text-green-600">Low</option>
+                    </select>
+                </div>
+
+                <div class="pt-4 flex justify-end space-x-3">
+                    <button type="button" onclick="closeEditModal()" 
+                        class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg font-semibold hover:bg-gray-300 transition duration-150">
+                        Cancel
+                    </button>
+                    <button type="submit" 
+                        class="px-4 py-2 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition duration-150">
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <script type="text/javascript">
+        // Global state for projects
+        let projects = [];
+        // NEW: Global state for the current active priority filter ('All', 'High', 'Medium', or 'Low')
+        let currentFilter = 'All';
+
+        // DOM Element References (Requirement 4: Accessing the DOM)
+        const form = document.getElementById('project-form');
+        const projectsContainer = document.getElementById('projects-container');
+        const nameInput = document.getElementById('project-name');
+        const dateInput = document.getElementById('due-date');
+        const nameError = document.getElementById('name-error');
+        const dateError = document.getElementById('date-error');
+        const totalCountSpan = document.getElementById('total-count');
+        const pendingCountSpan = document.getElementById('pending-count');
+        const completedCountSpan = document.getElementById('completed-count');
+        const noProjectsMessage = document.getElementById('no-projects-message');
+        const noFilteredProjectsMessage = document.getElementById('no-filtered-projects-message');
+        const formMessage = document.getElementById('form-message');
+        const searchInput = document.getElementById('search-input');
+        
+        // Edit Modal References
+        const editModal = document.getElementById('edit-modal');
+        const editForm = document.getElementById('edit-form');
+        const editProjectId = document.getElementById('edit-project-id');
+        const editProjectName = document.getElementById('edit-project-name');
+        const editDueDate = document.getElementById('edit-due-date');
+        const editPriority = document.getElementById('edit-priority');
+        const editNameError = document.getElementById('edit-name-error');
+        const editDateError = document.getElementById('edit-date-error');
+
+
+        /**
+         * Saves the current projects array to localStorage.
+         */
+        function saveProjects() {
+            try {
+                localStorage.setItem('projectTrackerProjects', JSON.stringify(projects));
+            } catch (error) {
+                console.error("Error saving to local storage:", error);
+            }
+        }
+
+        /**
+         * Loads projects from localStorage on startup.
+         */
+        function loadProjects() {
+            try {
+                const savedProjects = localStorage.getItem('projectTrackerProjects');
+                if (savedProjects) {
+                    projects = JSON.parse(savedProjects);
+                }
+            } catch (error) {
+                console.error("Error loading from local storage:", error);
+                localStorage.removeItem('projectTrackerProjects');
+            }
+        }
+
+
+        /**
+         * Requirement 3: Data Validation
+         * Validates the form inputs before allowing submission.
+         */
+        function validateForm(name, date, nameErrorEl, dateErrorEl) {
+            let isValid = true;
+            
+            // 1. Validate Project Name (must not be empty)
+            if (name.trim() === '') {
+                nameErrorEl.classList.remove('hidden');
+                isValid = false;
+            } else {
+                nameErrorEl.classList.add('hidden');
+            }
+
+            // 2. Validate Due Date (must be today or in the future)
+            const today = new Date();
+            today.setHours(0, 0, 0, 0); // Normalize time to just date
+            const selectedDate = new Date(date);
+            selectedDate.setDate(selectedDate.getDate() + 1); // Account for timezone offset
+
+            if (selectedDate < today || date.trim() === '') {
+                dateErrorEl.classList.remove('hidden');
+                isValid = false;
+            } else {
+                dateErrorEl.classList.add('hidden');
+            }
+
+            return isValid;
+        }
+
+
+        /**
+         * Helper function to render a single priority group.
+         */
+        function renderGroup(groupProjects, title, colorClass, isFiltered) {
+            
+            // Only render if there are projects in this group OR if a specific filter is active
+            if (groupProjects.length === 0 && !isFiltered) {
+                // If filtering by a specific priority (e.g., High) and none are found, we still want to show the header and the custom message.
+                if (currentFilter !== 'All' && title.includes(currentFilter)) {
+                    const header = document.createElement('h3');
+                    header.className = `text-lg font-bold ${colorClass} mt-6 mb-3 border-b-2 pb-1`;
+                    header.textContent = `${title} (0)`;
+                    projectsContainer.appendChild(header);
+                    
+                    const gridContainer = document.createElement('div');
+                    gridContainer.className = 'project-group-grid grid gap-6 mb-8';
+                    gridContainer.innerHTML = `<p class="text-gray-500 italic col-span-full">Is there no any ${currentFilter} priority projects.</p>`;
+                    projectsContainer.appendChild(gridContainer);
+                }
+                return;
+            }
+            
+            // Check if the group should be rendered (either active filter matches, or we are showing All/Filtered Search)
+            if (currentFilter !== 'All' && !title.includes(currentFilter) && !isFiltered) return;
+
+
+            // Group Header
+            const header = document.createElement('h3');
+            header.className = `text-lg font-bold ${colorClass} mt-6 mb-3 border-b-2 pb-1`;
+            header.textContent = `${title} (${groupProjects.length})`;
+            projectsContainer.appendChild(header);
+
+            // Group Grid Container
+            const gridContainer = document.createElement('div');
+            gridContainer.className = 'project-group-grid grid gap-6 mb-8';
+            
+            groupProjects.forEach(project => {
+                // Determine Edit button state (NEW: Disable editing for completed projects)
+                const isCompleted = project.completed;
+                const editBtnClasses = isCompleted 
+                    ? 'text-gray-300 cursor-not-allowed' 
+                    : 'edit-btn text-gray-500 hover:text-indigo-600';
+                const editBtnTitle = isCompleted ? 'Completed projects cannot be edited' : 'Edit Project';
+
+                // Create the main card element
+                const card = document.createElement('div');
+                card.setAttribute('data-id', project.id);
+                card.className = `card p-5 rounded-xl flex flex-col justify-between h-full ${isCompleted ? 'bg-green-50 border-2 border-green-300 opacity-70' : 'bg-white'}`;
+                
+                // Determine styling based on priority
+                let priorityColor, priorityText;
+                switch (project.priority) {
+                    case 'High':
+                        priorityColor = 'bg-red-500';
+                        priorityText = 'text-white';
+                        break;
+                    case 'Medium':
+                        priorityColor = 'bg-yellow-500';
+                        priorityText = 'text-gray-800';
+                        break;
+                    case 'Low':
+                    default:
+                        priorityColor = 'bg-green-500';
+                        priorityText = 'text-white';
+                        break;
+                }
+
+                // Card content
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-3">
+                        <span class="inline-block px-3 py-1 text-xs font-semibold rounded-full ${priorityColor} ${priorityText}">
+                            ${project.priority} Priority
+                        </span>
+                        <!-- Edit Button is conditionally active based on 'edit-btn' class -->
+                        <button data-id="${project.id}" class="${editBtnClasses} p-1 rounded-full transition duration-150" title="${editBtnTitle}">
+                            <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                            </svg>
+                        </button>
+                    </div>
+                    <h3 class="text-lg font-bold text-gray-900 mb-2">${project.name}</h3>
+                    
+                    <div class="text-sm text-gray-500 mb-4">
+                        Due: ${project.dueDate}
+                    </div>
+
+                    <!-- Footer uses Flexbox for positioning the status and button -->
+                    <div class="project-card-footer pt-3 border-t border-gray-100 mt-auto">
+                        <span class="font-semibold text-sm ${isCompleted ? 'text-green-600' : 'text-yellow-600'}">
+                            ${isCompleted ? 'Completed' : 'Pending'}
+                        </span>
+                        <button data-id="${project.id}" 
+                            class="toggle-btn px-3 py-1 text-xs rounded-lg font-medium 
+                            ${isCompleted ? 'bg-gray-400 text-white hover:bg-gray-500' : 'bg-indigo-600 text-white hover:bg-indigo-700'} 
+                            transition duration-150 ease-in-out">
+                            ${isCompleted ? 'Undo' : 'Complete'}
+                        </button>
+                    </div>
+                `;
+                gridContainer.appendChild(card);
+            });
+            
+            projectsContainer.appendChild(gridContainer);
+        }
+
+
+        /**
+         * Renders the current list of projects to the DOM, grouped by priority.
+         */
+        function renderProjects(projectsToRender = projects) {
+            projectsContainer.innerHTML = '';
+            
+            const searchTerm = searchInput.value.trim();
+            const totalProjects = projects.length;
+            const filteredCount = projectsToRender.length;
+
+            if (totalProjects === 0) {
+                noProjectsMessage.classList.remove('hidden');
+                noFilteredProjectsMessage.classList.add('hidden');
+                return;
+            }
+            
+            // Check if the current filtering resulted in no projects
+            if (filteredCount === 0) {
+                noProjectsMessage.classList.add('hidden');
+                // Custom message when filtering by search or priority yields no results
+                noFilteredProjectsMessage.textContent = `No projects match your current filter or search query.`;
+                noFilteredProjectsMessage.classList.remove('hidden');
+                return;
+            }
+            
+            noProjectsMessage.classList.add('hidden');
+            noFilteredProjectsMessage.classList.add('hidden');
+
+            // 1. Group projects by priority
+            const high = projectsToRender.filter(p => p.priority === 'High');
+            const medium = projectsToRender.filter(p => p.priority === 'Medium');
+            const low = projectsToRender.filter(p => p.priority === 'Low');
+            
+            // Check if filtering is active (either search term or priority button)
+            const isFiltered = searchTerm.length > 0 || currentFilter !== 'All';
+            
+            // 2. Render groups in priority order
+            // Note: renderGroup handles the custom "Is there no any..." message when a priority filter is active.
+            renderGroup(high, 'High Priority', 'text-red-600', isFiltered);
+            renderGroup(medium, 'Medium Priority', 'text-yellow-600', isFiltered);
+            renderGroup(low, 'Low Priority', 'text-green-600', isFiltered);
+
+            // Re-attach event listeners after rendering
+            attachEventListeners();
+            updateSummary();
+        }
+
+        /**
+         * Updates the summary counts in the header.
+         */
+        function updateSummary() {
+            const total = projects.length;
+            const completed = projects.filter(p => p.completed).length;
+            const pending = total - completed;
+
+            totalCountSpan.textContent = `Total: ${total}`;
+            pendingCountSpan.textContent = `Pending: ${pending}`;
+            completedCountSpan.textContent = `Completed: ${completed}`;
+        }
+        
+        /**
+         * Handles the click event on the "Complete" button.
+         */
+        function toggleProjectStatus(event) {
+            const button = event.target.closest('.toggle-btn');
+            const projectId = parseInt(button.dataset.id);
+            
+            const projectIndex = projects.findIndex(p => p.id === projectId);
+            if (projectIndex !== -1) {
+                projects[projectIndex].completed = !projects[projectIndex].completed;
+                saveProjects(); 
+                filterProjects(); 
+            }
+        }
+        
+        /**
+         * Opens the Edit Modal and populates it with project data.
+         */
+        function openEditModal(event) {
+            const button = event.target.closest('.edit-btn');
+            // IMPORTANT: Only proceed if the button has the active 'edit-btn' class (i.e., not completed)
+            if (!button || button.classList.contains('cursor-not-allowed')) {
+                return;
+            }
+            
+            const projectId = parseInt(button.dataset.id);
+            const project = projects.find(p => p.id === projectId);
+            
+            if (project) {
+                // Populate the modal fields
+                editProjectId.value = project.id;
+                editProjectName.value = project.name;
+                editPriority.value = project.priority;
+                editDueDate.value = project.dueDate;
+
+                // Show the modal
+                editModal.classList.remove('hidden');
+                
+                // Clear any prior errors
+                editNameError.classList.add('hidden');
+                editDateError.classList.add('hidden');
+                editProjectName.classList.remove('border-red-500');
+                editDueDate.classList.remove('border-red-500');
+            }
+        }
+        
+        /**
+         * Closes the Edit Modal.
+         */
+        function closeEditModal() {
+            editModal.classList.add('hidden');
+        }
+        
+        /**
+         * NEW: Sets the active priority filter and triggers re-rendering.
+         * @param {string} priority 'All', 'High', 'Medium', or 'Low'.
+         */
+        window.setFilter = function(priority) {
+            currentFilter = priority;
+            
+            // Update button styles
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById(`filter-${priority.toLowerCase()}`).classList.add('active');
+            
+            // Clear search input when priority filter is used (optional but improves UX)
+            // searchInput.value = '';
+            
+            filterProjects();
+        }
+
+
+        /**
+         * Attaches event listeners to dynamically created buttons (Complete/Undo & Edit).
+         */
+        function attachEventListeners() {
+            document.querySelectorAll('.toggle-btn').forEach(button => {
+                button.addEventListener('click', toggleProjectStatus);
+            });
+             // Only attach the listener to buttons that have the 'edit-btn' class
+             document.querySelectorAll('.edit-btn').forEach(button => {
+                button.addEventListener('click', openEditModal); 
+            });
+        }
+        
+        /**
+         * Real-time filtering logic. Considers both search term and priority filter.
+         */
+        function filterProjects() {
+            const searchTerm = searchInput.value.toLowerCase().trim();
+            
+            let filtered = projects;
+
+            // 1. Apply search term filter first
+            if (searchTerm.length > 0) {
+                filtered = filtered.filter(project => 
+                    project.name.toLowerCase().includes(searchTerm)
+                );
+            }
+            
+            // 2. Apply priority filter if set
+            if (currentFilter !== 'All') {
+                filtered = filtered.filter(project => project.priority === currentFilter);
+            }
+
+            renderProjects(filtered);
+        }
+
+
+        /**
+         * Main form submission handler (Add Project).
+         */
+        form.addEventListener('submit', function(event) {
+            event.preventDefault(); 
+            
+            const name = nameInput.value;
+            const date = dateInput.value;
+            const priority = document.getElementById('priority').value;
+
+            const nameErrorEl = nameError;
+            const dateErrorEl = dateError;
+            nameInput.classList.toggle('border-red-500', !validateForm(name, date, nameErrorEl, dateErrorEl));
+            dateInput.classList.toggle('border-red-500', !validateForm(name, date, nameErrorEl, dateErrorEl));
+            
+            if (!validateForm(name, date, nameErrorEl, dateErrorEl)) {
+                formMessage.textContent = 'Please fix the errors above.';
+                formMessage.className = 'mt-4 text-center text-red-600';
+                formMessage.classList.remove('hidden');
+                return;
+            }
+
+            const newProject = {
+                id: Date.now(), 
+                name: name,
+                dueDate: date,
+                priority: priority,
+                completed: false
+            };
+
+            projects.push(newProject);
+            saveProjects(); 
+            filterProjects();
+            
+            form.reset();
+            nameInput.classList.remove('border-red-500');
+            dateInput.classList.remove('border-red-500');
+            
+            formMessage.textContent = 'Project added successfully!';
+            formMessage.className = 'mt-4 text-center text-green-600';
+            formMessage.classList.remove('hidden');
+            setTimeout(() => { formMessage.classList.add('hidden'); }, 3000); 
+        });
+        
+        
+        /**
+         * Edit form submission handler (Save Changes).
+         */
+        editForm.addEventListener('submit', function(event) {
+            event.preventDefault();
+            
+            const name = editProjectName.value;
+            const date = editDueDate.value;
+            const priority = editPriority.value;
+            const projectId = parseInt(editProjectId.value);
+
+            const nameErrorEl = editNameError;
+            const dateErrorEl = editDateError;
+            editProjectName.classList.toggle('border-red-500', !validateForm(name, date, nameErrorEl, dateErrorEl));
+            editDueDate.classList.toggle('border-red-500', !validateForm(name, date, nameErrorEl, dateErrorEl));
+            
+            if (!validateForm(name, date, nameErrorEl, dateErrorEl)) {
+                return; 
+            }
+
+            const projectIndex = projects.findIndex(p => p.id === projectId);
+            if (projectIndex !== -1) {
+                projects[projectIndex].name = name;
+                projects[projectIndex].dueDate = date;
+                projects[projectIndex].priority = priority;
+                
+                saveProjects();
+                filterProjects(); 
+                closeEditModal(); 
+            }
+        });
+
+
+        // Attach event listener for real-time filtering on search input
+        searchInput.addEventListener('input', filterProjects);
+
+
+        // Initial setup on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadProjects(); 
+            // Ensure the initial filter state is set to 'All' and corresponding button is active
+            setFilter('All'); 
+            filterProjects(); 
+        });
+
+    </script>
+</body>
+</html>
